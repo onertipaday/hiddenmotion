@@ -17,11 +17,8 @@ From GitHub:
 remotes::install_github("onertipaday/hiddenmotion", build_vignettes = TRUE)
 ```
 
-The repository is private: you need a GitHub personal access token with
-read access to it. Put it in `~/.Renviron` as `GITHUB_PAT=<token>` (for example
-with `usethis::edit_r_environ()`) and restart R, or pass it once with
-`auth_token = "<token>"`. `pak::pak("onertipaday/hiddenmotion")` also works
-with the same token, but does not build the vignette.
+`pak::pak("onertipaday/hiddenmotion")` also works, but does not build the
+vignette.
 
 From a local clone:
 
