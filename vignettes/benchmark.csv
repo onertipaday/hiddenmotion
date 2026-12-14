@@ -1,0 +1,6 @@
+"configuration","frames_drawn","workers","encoder","seconds","range","note"
+"every frame, 1 worker (v0.1-like)",720,1,"libx264",38,"38.0-38.3","load avg at end: 4.49"
+"one period, 1 worker",360,1,"libx264",18.8,"18.8-19.3",""
+"one period, default workers",360,8,"libx264",10.2,"10.0-10.4",""
+"one period, default workers",360,8,"h264_nvenc",9.5,"9.1-10.9",""
+"one period, default workers",360,8,"hevc_nvenc",8.8,"8.8-8.8",""

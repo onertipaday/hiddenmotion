@@ -1,0 +1,284 @@
+---
+title: "Hidden figures defined by motion alone"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Hidden figures defined by motion alone}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center")
+library(hiddenmotion)
+has_ffmpeg <- nzchar(Sys.which("ffmpeg"))
+show_mask <- function(m, ...) {
+  graphics::image(t(m)[, nrow(m):1], col = c("white", "black"), axes = FALSE,
+                  asp = nrow(m) / ncol(m), ...)
+}
+# embed a rendered video with Play/Pause buttons (self-contained HTML)
+video_player <- function(path, id, width = 400) {
+  htmltools::tags$div(
+    style = "text-align:center; margin: 1em 0;",
+    htmltools::tags$video(id = id, src = knitr::image_uri(path), width = width,
+                          autoplay = NA, loop = NA, muted = NA, playsinline = NA),
+    htmltools::tags$div(
+      htmltools::tags$button("Play", onclick = sprintf("document.getElementById('%s').play()", id)),
+      htmltools::tags$button("Pause", onclick = sprintf("document.getElementById('%s').pause()", id))
+    )
+  )
+}
+```
+
+## The illusion
+
+Every frame of the videos below is random coloured sticks on black. Press
+**Pause** and you see nothing but noise; press **Play** and a galloping cat
+or a running man appears.
+
+The trick: there are two statistically identical stick fields. The
+*background* field scrolls sideways; the *figure* field stays still. Each
+stick is drawn whole from one field or the other, depending on whether its
+centre lies inside the silhouette. A single frame therefore has the same
+density, colours and orientations everywhere: there is no edge to find. The
+shape exists only as a difference in motion, which the visual system
+segments instantly (*motion-defined form*, or *kinetic boundaries*).
+
+The steps are:
+
+1. get a silhouette (one image, or a sequence of frames for a moving figure);
+2. read it as a mask and check it;
+3. build a scene: canvas, stick fields, timing;
+4. look at a still frame (it should hide the figure);
+5. render the video (parallel drawing, GPU encoding when available).
+
+`hidden_motion()` does steps 2 to 5 in one call; this vignette goes through
+them one by one.
+
+## 1. Silhouettes: the bundled Muybridge sequences
+
+The package ships two silhouette animations traced from Eadweard Muybridge's
+*Animal Locomotion* (1887, public domain): a galloping cat (plate 719) and a
+running man (plate 060). Each is a folder of PNG frames, black on white.
+
+```{r examples}
+cat_masks <- read_masks(hm_example("cat"))
+runner_masks <- read_masks(hm_example("runner"))
+c(cat = length(cat_masks), runner = length(runner_masks))
+```
+
+```{r show-cat, fig.width = 7, fig.height = 1.5, fig.cap = "The cat gallop cycle (Muybridge, plate 719), read left to right, top to bottom."}
+op <- par(mfrow = c(2, ceiling(length(cat_masks) / 2)), mar = c(0, 0, 0, 0))
+for (m in cat_masks) show_mask(m)
+par(op)
+```
+
+```{r show-runner, fig.width = 7, fig.height = 2.2, fig.cap = "The runner's step cycle (Muybridge, plate 060)."}
+op <- par(mfrow = c(1, length(runner_masks)), mar = c(0, 0, 0, 0))
+for (m in runner_masks) show_mask(m)
+par(op)
+```
+
+The frames were segmented from the photographic plates with a salient-object
+model, cleaned, centred on the figure and cut to the sub-sequence that closes
+the stride, so the animation loops (script: `data-raw/muybridge_silhouettes.py`).
+
+**Your own silhouette.** Any of these works with `read_masks()`:
+
+- a PNG with transparency (the alpha channel is the figure);
+- a dark shape on a light background (`threshold` sets the cut, default 0.5);
+- a light shape on a dark background, with `invert = TRUE`;
+- an animated GIF, or a folder of PNG/JPEG frames read in file-name order.
+
+Good silhouettes are big, solid and in profile, with a recognisable outline
+(ears, tail, limbs apart). Parts thinner than about two stick lengths
+(whiskers, thin legs at small sizes) disappear.
+
+## 2. Two strategies, one moving figure each
+
+A still image gives a figure that stands still while the background scrolls;
+it works, but a *moving* figure is far more striking, because the figure's
+own motion adds to the contrast with the background. Both examples are
+animated, with different motion:
+
+- **cat**: a fast gallop, the body stretching and gathering, the tail
+  swinging; large shape changes from frame to frame.
+- **runner**: a human step cycle, a slimmer figure whose arms and legs
+  alternate; the silhouette of a profile runner is nearly the same after one
+  step, so a half-stride loops.
+
+The playback rate of the mask frames is `mask_fps`. Here we set it so one
+cycle takes a natural time.
+
+```{r timing}
+fps <- 30
+cat_mask_fps <- length(cat_masks) / 0.4        # one gallop stride in 0.4 s
+runner_mask_fps <- length(runner_masks) / 0.4  # one running step in 0.4 s
+```
+
+## 3. Building a scene
+
+`hm_scene()` fits the masks to the canvas, draws both stick fields and fixes
+the timing. Printing it shows the loop period: the clip repeats exactly every
+`period` frames, so only those are rendered.
+
+```{r scene}
+cat_scene <- hm_scene(cat_masks, width = 400, height = 400, fps = fps,
+                      duration = 4, mask_fps = cat_mask_fps)
+cat_scene
+```
+
+The period is the least common multiple of the background period and the
+animation period (see `?loop_period`). By default the clip must close the
+animation loop exactly; otherwise `hm_scene()` stops and tells you which
+durations would. `seamless = FALSE` allows a non-looping clip, for quick
+previews.
+
+```{r seamless-error, error = TRUE}
+hm_scene(cat_masks, width = 400, height = 400, fps = fps, duration = 4.1,
+         mask_fps = cat_mask_fps)
+```
+
+## 4. A still frame hides the figure
+
+```{r still, fig.width = 7, fig.height = 3.6, fig.cap = "Left: the mask of frame 0. Right: frame 0 itself. Can you find the cat?"}
+op <- par(mfrow = c(1, 2), mar = c(0, 0, 0, 0))
+show_mask(cat_scene$masks[[1]])
+plot(hm_frame(cat_scene, 0))
+par(op)
+```
+
+## 5. Rendering
+
+`hm_render()` (and `hidden_motion()`) render the unique frames in parallel R
+processes (`workers`), encode them once and repeat the encoded period
+losslessly up to the requested duration. MP4 goes through ffmpeg: on an
+NVIDIA GPU with NVENC the encoder is `h264_nvenc`, otherwise `libx264` (a
+one-line message tells you when the GPU is skipped). GIF goes through
+gifski, whose frame delays keep the requested duration to the centisecond.
+
+```{r render-cat, eval = has_ffmpeg}
+cat_mp4 <- tempfile(fileext = ".mp4")
+hm_render(cat_scene, cat_mp4, workers = 2, verbose = FALSE)
+```
+
+```{r player-cat, echo = FALSE, eval = has_ffmpeg}
+video_player(cat_mp4, "cat")
+```
+
+The runner, in one call with `hidden_motion()`:
+
+```{r render-runner, eval = has_ffmpeg}
+runner_mp4 <- hidden_motion(hm_example("runner"), tempfile(fileext = ".mp4"),
+                            width = 400, height = 400, fps = fps, duration = 4,
+                            mask_fps = runner_mask_fps, workers = 2,
+                            verbose = FALSE)
+```
+
+```{r player-runner, echo = FALSE, eval = has_ffmpeg}
+video_player(runner_mp4, "runner")
+```
+
+The vignette videos are small (400 px, `r fps` fps). The defaults make
+1080 px, 60 fps, 12 s clips:
+
+```r
+hidden_motion(hm_example("cat"), "cat.mp4", mask_fps = cat_mask_fps)
+hidden_motion("my_silhouette.png", "mine.gif", width = 540, height = 540, fps = 30)
+```
+
+## 6. Tuning
+
+| Argument | Default | Effect |
+|---|---|---|
+| `figure_scale` | 0.8 | Bigger figure: easier to see |
+| `speed` | ~6.7 px/frame at 1080 px | Faster background: stronger pop-out, until large jumps make it flicker |
+| `density` | 0.0115 sticks/px² at 1080 px (same coverage at any size) | Lower: more black gaps, coarser texture |
+| `stick_length` | 14-30 px at 1080 px | Longer: harder to spot, less detail |
+| `palette` | `hm_palette()` | Fewer colours or lower contrast make it harder |
+| `mask_fps` | 30 | Animation speed of a moving figure |
+| `seed` | 1 | Another random stick layout |
+
+Stick sizes, density and speed scale with the canvas, so a 540 px GIF looks
+like a 1080 px MP4. A custom palette is a data frame of colours and weights:
+
+```{r palette, eval = FALSE}
+warm <- data.frame(col = c("#FFD23F", "#EE4266", "#F79824", "#FFFFFF"),
+                   weight = c(0.3, 0.3, 0.3, 0.1))
+hidden_motion(hm_example("runner"), "warm.mp4", palette = warm,
+              mask_fps = runner_mask_fps)
+```
+
+## 7. Performance
+
+Three things make rendering fast:
+
+1. **Periodicity.** The background makes whole laps and the animation whole
+   cycles, so the clip is one period repeated. Only the period is drawn and
+   encoded; the repeats are stream-copied in a fraction of a second.
+2. **Parallel drawing.** Drawing ~15,000 anti-aliased sticks per 1080 px
+   frame dominates the cost. Frames are split into contiguous chunks across
+   `workers` R processes (PSOCK clusters, which work on every platform and
+   from RStudio). Each writes raw frames to a temporary file and one encoder
+   reads them in order, so the frames are identical for any number of
+   workers (this is tested).
+3. **GPU encoding.** With an NVIDIA GPU, `h264_nvenc` or `hevc_nvenc`
+   encode the period on the GPU. Once only one period is encoded, encoding is
+   a small share of the total, so the GPU saves little time here (see the
+   table); checking that NVENC works also costs a couple of seconds once per
+   R session. Its clearer benefit is `hevc_nvenc`'s smaller files.
+
+The measurements below come from `data-raw/benchmark.R` and
+`data-raw/encoder_quality.R`, run on the reference laptop (Intel i7-12700H
+with 6 performance and 8 efficiency cores, NVIDIA RTX A2000 Laptop GPU) for
+the default 1080 px, 60 fps, 12 s cat clip.
+
+End-to-end time of `hm_render()` (median of 3 runs):
+
+```{r bench, echo = FALSE}
+knitr::kable(utils::read.csv("benchmark.csv")[, 1:6])
+```
+
+Drawing only, by number of workers. Drawing is memory-bound, so the speed-up
+flattens once the performance cores are busy; `hm_default_workers()` picks
+half the logical cores minus one, at most 8:
+
+```{r scaling, echo = FALSE}
+knitr::kable(utils::read.csv("scaling.csv"))
+```
+
+Encoder fidelity, measured as SSIM between the decoded video and the
+uncompressed frames (`libx264` at quality 0 is lossless; its 0.92 is the
+ceiling set by 4:2:0 chroma subsampling). The defaults, `libx264` 16,
+`h264_nvenc` 21 and `hevc_nvenc` 24, give the same SSIM; at that fidelity
+HEVC files are the smallest:
+
+```{r quality, echo = FALSE}
+knitr::kable(utils::read.csv("encoder_quality.csv"))
+```
+
+`hm_encoders()` lists what your ffmpeg can use:
+
+```{r encoders, eval = has_ffmpeg}
+hm_encoders(400, 400)
+```
+
+## 8. Interactive studio
+
+`hm_studio()` opens a Shiny app: choose a bundled example or upload your own
+silhouette (one image, a GIF, or several frames), check the mask, look at a
+still frame, render a quick preview with Play/Pause, and download the full
+video.
+
+```{r studio, eval = FALSE}
+hm_studio()
+```
+
+## Sources
+
+Eadweard Muybridge, *Animal Locomotion: an electro-photographic
+investigation of consecutive phases of animal movements* (Philadelphia,
+1887), plates 719 (*Cat galloping*) and 60 (*Man in pelvis cloth running at
+a half-mile gait*). Public domain; scans by USC Digital Library, via
+Wikimedia Commons.

@@ -1,0 +1,35 @@
+Package: hiddenmotion
+Type: Package
+Title: Motion-Defined Hidden Figure Illusions from Silhouettes
+Version: 0.2.0
+Authors@R: person("Paolo", "Sonego", email = "paolo.sonego@gmail.com",
+                  role = c("aut", "cre"))
+Description: Turns a silhouette image (or an animated sequence of silhouettes)
+    into a video in which the figure is visible only while the video plays.
+    Background and figure are two statistically identical fields of random
+    coloured sticks; the background scrolls and the figure does not, so any
+    single frame is uniform noise and the shape is defined by motion alone.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends: R (>= 4.1)
+Imports:
+    gifski,
+    graphics,
+    grDevices,
+    magick,
+    parallel,
+    ragg,
+    stats,
+    tools
+Suggests:
+    htmltools,
+    knitr,
+    rmarkdown,
+    shiny,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+SystemRequirements: ffmpeg (with ffprobe for the tests); optional NVIDIA GPU
+    with NVENC support for faster MP4 encoding
+Config/roxygen2/version: 8.1.2
