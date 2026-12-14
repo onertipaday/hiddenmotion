@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-## Bundled data
-
-The silhouette frames in `inst/extdata/` (`muybridge_cat/`, `muybridge_runner/`)
-and the strips in `man/figures/` are not covered by the MIT licence above: they
-are dedicated to the public domain under CC0 1.0
-(<https://creativecommons.org/publicdomain/zero/1.0/>). They are traced from
-Eadweard Muybridge's photographs in *Animal Locomotion* (1887), which are in
-the public domain. See `inst/COPYRIGHTS`.
