@@ -8,8 +8,16 @@ Description: Turns a silhouette image (or an animated sequence of silhouettes)
     into a video in which the figure is visible only while the video plays.
     Background and figure are two statistically identical fields of random
     coloured sticks; the background scrolls and the figure does not, so any
-    single frame is uniform noise and the shape is defined by motion alone.
+    single frame is uniform noise and the shape is defined by motion alone,
+    through the accretion and deletion of texture at its edges (Kaplan, 1969
+    <doi:10.3758/BF03207015>) and figure-ground segregation by motion
+    contrast (Regan and Beverley, 1984 <doi:10.1364/JOSAA.1.000433>). Example
+    silhouette sequences traced from Muybridge's 'Animal Locomotion' (1887)
+    are included.
 License: MIT + file LICENSE
+Copyright: See file inst/COPYRIGHTS (bundled silhouettes are CC0)
+URL: https://github.com/onertipaday/hiddenmotion
+BugReports: https://github.com/onertipaday/hiddenmotion/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.1)

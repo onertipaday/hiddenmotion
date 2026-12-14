@@ -20,6 +20,18 @@
 #' Both are folders of PNG frames (black figure on white), read by
 #' [read_masks()].
 #'
+#' The frames are dedicated to the public domain under CC0 1.0 (see the
+#' package's `COPYRIGHTS` file).
+#'
+#' @references
+#' Muybridge E (1887). *Animal Locomotion: an electro-photographic
+#' investigation of consecutive phases of animal movements*. Philadelphia.
+#'
+#' Zheng P, Gao D, Fan D-P, Liu L, Laaksonen J, Ouyang W, Sebe N (2024).
+#' Bilateral reference for high-resolution dichotomous image segmentation.
+#' *CAAI Artificial Intelligence Research* 3, 9150038.
+#' \doi{10.26599/AIR.2024.9150038}
+#'
 #' @param name `"cat"` or `"runner"`.
 #' @return Path to the folder of frames.
 #' @examples

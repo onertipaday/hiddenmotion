@@ -35,10 +35,22 @@ in the package sources.
 
 Both are folders of PNG frames (black figure on white), read by
 \code{\link[=read_masks]{read_masks()}}.
+
+The frames are dedicated to the public domain under CC0 1.0 (see the
+package's \code{COPYRIGHTS} file).
 }
 \examples{
 cat_dir <- hm_example("cat")
 length(list.files(cat_dir))
 m <- read_masks(cat_dir)
 image(t(m[[1]])[, nrow(m[[1]]):1], col = c("white", "black"), axes = FALSE)
+}
+\references{
+Muybridge E (1887). \emph{Animal Locomotion: an electro-photographic
+investigation of consecutive phases of animal movements}. Philadelphia.
+
+Zheng P, Gao D, Fan D-P, Liu L, Laaksonen J, Ouyang W, Sebe N (2024).
+Bilateral reference for high-resolution dichotomous image segmentation.
+\emph{CAAI Artificial Intelligence Research} 3, 9150038.
+\doi{10.26599/AIR.2024.9150038}
 }

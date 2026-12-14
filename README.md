@@ -54,3 +54,24 @@ Read the walk-through: `vignette("hiddenmotion")`.
 - `data-raw/figures.R`: silhouette strips for the help pages.
 - `data-raw/benchmark.R`, `data-raw/encoder_quality.R`: timing and encoder
   fidelity measurements used in the vignette and the encoder defaults.
+
+## Background
+
+- Kaplan GA (1969). Kinetic disruption of optical texture: the perception of
+  depth at an edge. *Perception & Psychophysics* 6, 193–198.
+  [doi:10.3758/BF03207015](https://doi.org/10.3758/BF03207015)
+- Regan D, Beverley KI (1984). Figure–ground segregation by motion contrast
+  and by luminance contrast. *JOSA A* 1, 433–442.
+  [doi:10.1364/JOSAA.1.000433](https://doi.org/10.1364/JOSAA.1.000433)
+- Shipley TF, Kellman PJ (1994). Spatiotemporal boundary formation.
+  *J Exp Psychol Gen* 123, 3–20.
+  [doi:10.1037/0096-3445.123.1.3](https://doi.org/10.1037/0096-3445.123.1.3)
+- Muybridge E (1887). *Animal Locomotion*. Philadelphia (public domain).
+
+More references are listed in the vignette.
+
+## License
+
+Code: MIT ([LICENSE.md](LICENSE.md)). Bundled silhouettes (`inst/extdata/`,
+`man/figures/`): CC0 1.0, traced from public-domain Muybridge photographs
+([inst/COPYRIGHTS](inst/COPYRIGHTS)).

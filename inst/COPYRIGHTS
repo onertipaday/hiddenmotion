@@ -1,0 +1,18 @@
+hiddenmotion copyright and licence notes
+========================================
+
+Code: Copyright (c) 2026 Paolo Sonego, MIT licence (see the LICENSE file).
+
+Bundled data: extdata/muybridge_cat/ and extdata/muybridge_runner/ (and the
+silhouette strips in the help pages) are dedicated to the public domain under
+CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+
+They were derived from public-domain photographs:
+  Eadweard Muybridge (1887). Animal Locomotion: an electro-photographic
+  investigation of consecutive phases of animal movements. Philadelphia.
+    Plate 719, "Cat galloping"
+    Plate 60, "Man in pelvis cloth running at a half-mile gait"
+  Scans: USC Digital Library, via Wikimedia Commons.
+
+Segmentation used BiRefNet (Zheng et al. 2024, doi:10.26599/AIR.2024.9150038)
+through the rembg package; no model weights or code from either are bundled.
