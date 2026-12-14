@@ -10,12 +10,28 @@ a single frame: the shape exists only as a difference in motion.
 
 ## Install
 
+From GitHub:
+
+```r
+# install.packages("remotes")
+remotes::install_github("onertipaday/hiddenmotion", build_vignettes = TRUE)
+```
+
+The repository is private: you need a GitHub personal access token with
+read access to it. Put it in `~/.Renviron` as `GITHUB_PAT=<token>` (for example
+with `usethis::edit_r_environ()`) and restart R, or pass it once with
+`auth_token = "<token>"`. `pak::pak("onertipaday/hiddenmotion")` also works
+with the same token, but does not build the vignette.
+
+From a local clone:
+
 ```r
 devtools::install("hiddenmotion", build_vignettes = TRUE)
 ```
 
-Needs `ffmpeg` on the PATH. With an NVIDIA GPU whose ffmpeg supports NVENC, MP4s
-are encoded on the GPU; otherwise on the CPU (a message says so).
+Needs `ffmpeg` on the PATH (without it the vignette is built without its
+example videos). With an NVIDIA GPU whose ffmpeg supports NVENC, MP4s are
+encoded on the GPU; otherwise on the CPU (a message says so).
 
 ## Use
 
