@@ -194,12 +194,23 @@ render_period <- function(scene, dir, workers, say) {
                   MoreArgs = list(scene = scene), USE.NAMES = FALSE))
   }
   say("Rendering %d frames on %d workers...", scene$period, workers)
-  cl <- parallel::makePSOCKcluster(workers)
+  cl <- start_workers(workers)
   on.exit(parallel::stopCluster(cl), add = TRUE)
   # ship the scene once per worker (masks as bits: 32x smaller). Functions
   # defined here carry the package namespace, so workers load hiddenmotion.
   parallel::clusterCall(cl, worker_init, pack_scene(scene))
   unlist(parallel::clusterMap(cl, worker_render, frames, paths, .scheduling = "static"))
+}
+
+# Worker processes that see the same libraries as this session: a package
+# found only through .libPaths() here (as in R CMD build's temporary library)
+# would otherwise be missing on the workers when they load the namespace.
+start_workers <- function(n) {
+  cl <- parallel::makePSOCKcluster(n)
+  # evaluated on the worker: .libPaths itself would travel as a copy of this
+  # session's closure and set only that copy's paths
+  parallel::clusterCall(cl, eval, call(".libPaths", .libPaths()))
+  cl
 }
 
 worker_init <- function(packed) {

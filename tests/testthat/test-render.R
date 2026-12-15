@@ -145,3 +145,9 @@ for (enc in c("h264_qsv", "hevc_qsv", "h264_vaapi", "hevc_vaapi", "h264_videotoo
     expect_equal(as.integer(n), sc$n_frames)
   })
 }
+
+test_that("workers see this session's library paths", {
+  cl <- hiddenmotion:::start_workers(1L)
+  on.exit(parallel::stopCluster(cl))
+  expect_identical(parallel::clusterEvalQ(cl, .libPaths())[[1]], .libPaths())   # the worker's own
+})
