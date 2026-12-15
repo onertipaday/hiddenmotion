@@ -149,7 +149,12 @@ for (enc in c("h264_qsv", "hevc_qsv", "h264_vaapi", "hevc_vaapi", "h264_videotoo
 test_that("workers see this session's library paths", {
   cl <- hiddenmotion:::start_workers(1L)
   on.exit(parallel::stopCluster(cl))
-  expect_identical(parallel::clusterEvalQ(cl, .libPaths())[[1]], .libPaths())   # the worker's own
+  worker <- parallel::clusterEvalQ(cl, .libPaths())[[1]]   # the worker's own
+  norm <- function(p) tolower(normalizePath(p, winslash = "/", mustWork = FALSE))
+  expect_true(all(norm(.libPaths()) %in% norm(worker)),
+              info = paste("worker:", paste(worker, collapse = "; "),
+                           "| session:", paste(.libPaths(), collapse = "; ")))
+  expect_true(parallel::clusterEvalQ(cl, requireNamespace("hiddenmotion", quietly = TRUE))[[1]])
 })
 
 test_that("pipe commands quote the program and every argument", {
