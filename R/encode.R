@@ -170,13 +170,9 @@ stream_chunks <- function(chunks, args) {
   if (is.null(st)) 0L else st
 }
 
-# Shell command line for pipe(). Windows runs it with cmd /c, which strips the
-# first and last quote of a line that starts with one: an extra outer pair
-# keeps the quoted program path and arguments intact.
-pipe_command <- function(exe, args, env = character(), os = .Platform$OS.type) {
-  type <- if (os == "windows") "cmd" else "sh"
-  cmd <- paste(c(env, shQuote(exe, type), shQuote(args, type)), collapse = " ")
-  if (os == "windows") paste0('"', cmd, '"') else cmd
+# Shell command line for pipe() (Unix only: see encode_chunks()).
+pipe_command <- function(exe, args, env = character()) {
+  paste(c(env, shQuote(exe, "sh"), shQuote(args, "sh")), collapse = " ")
 }
 
 copy_into <- function(path, con) {
@@ -194,12 +190,16 @@ raw_input_args <- function(scene, src = "-", pre = character()) {
     "-s", sprintf("%dx%d", scene$width, scene$height), "-r", format(scene$fps), "-i", src)
 }
 
-# Feed the raw chunk files to ffmpeg in order. On Unix ffmpeg reads them itself
-# through its concat protocol (3x faster than copying through R); the protocol
-# splits on "|", so paths containing it, and Windows, use the R pipe instead.
+# Feed the raw chunk files to ffmpeg in order. ffmpeg reads them itself through
+# its concat protocol (3x faster than copying through R). The protocol splits on
+# "|", which only Unix paths can contain: those go through an R pipe instead.
+# Windows always reads directly (a pipe into an ffmpeg that had failed hung the
+# Windows CI runner), with forward slashes in the paths.
 encode_chunks <- function(chunks, scene, out_args, pre = character()) {
-  direct <- .Platform$OS.type == "unix" && !any(grepl("|", chunks, fixed = TRUE))
-  if (!direct) return(stream_chunks(chunks, c(raw_input_args(scene, "-", pre), out_args)))
+  if (any(grepl("|", chunks, fixed = TRUE))) {
+    return(stream_chunks(chunks, c(raw_input_args(scene, "-", pre), out_args)))
+  }
+  if (.Platform$OS.type == "windows") chunks <- chartr("\\", "/", chunks)
   src <- paste0("concat:", paste(chunks, collapse = "|"))
   run_ffmpeg(c(raw_input_args(scene, src, pre), out_args))
 }
