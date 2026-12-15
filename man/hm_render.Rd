@@ -10,6 +10,7 @@ hm_render(
   workers = hm_default_workers(),
   encoder = "auto",
   quality = NULL,
+  tmpdir = tempdir(),
   verbose = interactive()
 )
 }
@@ -21,12 +22,18 @@ hm_render(
 \item{workers}{Number of R worker processes for drawing; 1 renders in this
 session. Capped so each worker gets at least 4 frames.}
 
-\item{encoder}{MP4 encoder: \code{"auto"} (NVIDIA \code{h264_nvenc} if ffmpeg can use
-it, else \code{libx264}), \code{"h264_nvenc"}, \code{"hevc_nvenc"} or \code{"libx264"}.
+\item{encoder}{MP4 encoder: \code{"auto"} (the first GPU encoder ffmpeg can use
+among \code{h264_nvenc}, \code{h264_qsv}, \code{h264_vaapi} and \code{h264_videotoolbox},
+else \code{libx264} on the CPU) or one of the names in \code{\link[=hm_encoders]{hm_encoders()}}.
 Ignored for GIF.}
 
-\item{quality}{Encoder quality (x264 CRF or NVENC CQ; lower is better and
-larger). \code{NULL} uses the encoder's default (see \code{\link[=hm_encoders]{hm_encoders()}}).}
+\item{quality}{Encoder quality: x264 CRF or the hardware encoder's
+quantiser (lower is better and larger), or VideoToolbox's \code{-q:v}
+(higher is better). \code{NULL} uses the encoder's default (see
+\code{\link[=hm_encoders]{hm_encoders()}}).}
+
+\item{tmpdir}{Folder for the temporary frames; choose one on a disk with
+enough free space for large clips.}
 
 \item{verbose}{Print progress messages.}
 }
@@ -37,6 +44,12 @@ larger). \code{NULL} uses the encoder's default (see \code{\link[=hm_encoders]{h
 Renders the scene's unique frames (one loop period) in parallel worker
 processes, encodes the period once and repeats it losslessly to the full
 duration.
+}
+\details{
+The unique frames are written uncompressed to \code{tmpdir} first:
+\verb{period x width x height x 4} bytes (about 1.7 GB for the default 1080 px
+clip), twice that for GIF. Rendering stops before drawing anything if
+\code{tmpdir} has less free space than that.
 }
 \examples{
 \donttest{

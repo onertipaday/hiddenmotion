@@ -4,7 +4,7 @@
 \alias{loop_period}
 \title{Loop period of a clip (pure)}
 \usage{
-loop_period(n_frames, laps, n_masks, mask_fps, fps)
+loop_period(n_frames, laps, n_masks, mask_fps, fps, figure_laps = 0L)
 }
 \arguments{
 \item{n_frames}{Frames in the clip.}
@@ -14,18 +14,25 @@ loop_period(n_frames, laps, n_masks, mask_fps, fps)
 \item{n_masks}{Number of mask frames.}
 
 \item{mask_fps, fps}{Mask playback rate and output frame rate.}
+
+\item{figure_laps}{Whole laps of the figure field over the clip (0 if it
+does not move).}
 }
 \value{
-List with \code{background}, \code{mask}, \code{period} (frames) and
+List with \code{background}, \code{figure}, \code{mask}, \code{period} (frames) and
 \code{mask_ratio} (integer \code{c(a, b)}).
 }
 \description{
-The background repeats every \code{n_frames / gcd(n_frames, laps)} frames. An
-animation of \code{n_masks} frames played at \code{mask_fps / fps = a / b} (lowest
+A field making \code{laps} whole laps over the clip repeats every
+\code{n_frames / gcd(n_frames, laps)} frames (every frame if it does not move).
+An animation of \code{n_masks} frames played at \code{mask_fps / fps = a / b} (lowest
 terms) repeats every \code{b * n_masks / gcd(a, n_masks)} frames; a single mask
-has period 1. The clip repeats with the least common multiple of the two.
+has period 1. The clip repeats with the least common multiple of the
+background, figure field and animation periods.
 }
 \examples{
 loop_period(720, laps = 4, n_masks = 1, mask_fps = 30, fps = 60)$period   # 180
 loop_period(720, laps = 4, n_masks = 12, mask_fps = 30, fps = 60)$period  # 360
+loop_period(720, laps = 4, n_masks = 1, mask_fps = 30, fps = 60,
+            figure_laps = 3)$period                                        # 720
 }

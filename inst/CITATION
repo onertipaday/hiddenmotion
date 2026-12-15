@@ -1,0 +1,8 @@
+bibentry(
+  bibtype = "Manual",
+  title = "hiddenmotion: Motion-Defined Hidden Figure Illusions from Silhouettes",
+  author = person("Paolo", "Sonego"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/onertipaday/hiddenmotion"
+)

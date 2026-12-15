@@ -13,8 +13,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center")
 library(hiddenmotion)
 has_ffmpeg <- nzchar(Sys.which("ffmpeg"))
-show_mask <- function(m, ...) {
-  graphics::image(t(m)[, nrow(m):1], col = c("white", "black"), axes = FALSE,
+show_mask <- function(m, col = c("white", "black"), ...) {
+  graphics::image(t(m)[, nrow(m):1], col = col, axes = FALSE,
                   asp = nrow(m) / ncol(m), ...)
 }
 # embed a rendered video with Play/Pause buttons (self-contained HTML)
@@ -38,7 +38,8 @@ Every frame of the videos below is random coloured sticks on black. Press
 or a running man appears.
 
 The trick: there are two statistically identical stick fields. The
-*background* field scrolls sideways; the *figure* field stays still. Each
+*background* field scrolls sideways; the *figure* field stays still (or moves
+differently, see section 4). Each
 stick is drawn whole from one field or the other, depending on whether its
 centre lies inside the silhouette. A single frame therefore has the same
 density, colours and orientations everywhere: there is no edge to find. The
@@ -49,7 +50,8 @@ The steps are:
 
 1. get a silhouette (one image, or a sequence of frames for a moving figure);
 2. read it as a mask and check it;
-3. build a scene: canvas, stick fields, timing;
+3. build a scene: canvas, stick fields, timing, how the figure moves, and
+   optionally smoother animation;
 4. look at a still frame (it should hide the figure);
 5. render the video (parallel drawing, GPU encoding when available).
 
@@ -124,7 +126,7 @@ the timing. Printing it shows the loop period: the clip repeats exactly every
 `period` frames, so only those are rendered.
 
 ```{r scene}
-cat_scene <- hm_scene(cat_masks, width = 400, height = 400, fps = fps,
+cat_scene <- hm_scene(cat_masks, width = 320, height = 320, fps = fps,
                       duration = 4, mask_fps = cat_mask_fps)
 cat_scene
 ```
@@ -136,11 +138,74 @@ durations would. `seamless = FALSE` allows a non-looping clip, for quick
 previews.
 
 ```{r seamless-error, error = TRUE}
-hm_scene(cat_masks, width = 400, height = 400, fps = fps, duration = 4.1,
+hm_scene(cat_masks, width = 320, height = 320, fps = fps, duration = 4.1,
          mask_fps = cat_mask_fps)
 ```
 
-## 4. A still frame hides the figure
+## 4. How the figure moves
+
+`figure_motion` sets what the figure's sticks do while the background
+scrolls left (the bundled figures face right):
+
+- `"static"` (default): they stay put, like a camera tracking a runner;
+- `"opposite"`: they scroll right, so figure and background slide past each
+  other at twice the relative speed;
+- `"travel"`: the figure crosses the screen from left to right, its sticks
+  moving with it, and comes back from the left. With `speed = 0` the
+  background is still and only the figure moves.
+
+```{r motion}
+hm_scene(runner_masks, width = 320, height = 320, fps = fps, duration = 4,
+         mask_fps = runner_mask_fps, figure_motion = "travel", speed = 0)
+```
+
+Which one shows the figure best? As a proxy for the eye, we estimated the
+optical flow between consecutive frames of the cat (540 px, 60 fps, 6 s)
+and labelled each pixel "figure" when its motion is closer to the figure
+field's than to the background's, then compared this with the true
+silhouette: intersection over union (IoU), the share of the body and of the
+thin parts (legs, tail, ears) recovered, and the share of background wrongly
+labelled. Every moving field moves about 3 px per frame
+(`data-raw/motion_modes.R`; the last row uses sticks half as long):
+
+```{r modes-table, echo = FALSE}
+knitr::kable(utils::read.csv("motion_modes.csv"))
+```
+
+```{r modes-figure, echo = FALSE, out.width = "100%", fig.cap = "What the motion alone shows, one frame per setting (black: pixels labelled figure)."}
+knitr::include_graphics("motion_modes.png")
+```
+
+The static figure and the figure travelling over a still background are
+recovered about equally well. Scrolling the figure the other way doubles the
+speed difference but loses most of the thin parts. A likely reason: at the
+figure's edges sticks then keep entering and leaving, and in a leg only a few
+sticks wide that flicker drowns the motion signal. Thin parts are the weak
+spot in every setting, and sticks half as long do not change that (last
+row). These are measurements of an optical-flow algorithm, a proxy for what
+we see, not a perception experiment.
+
+## 5. Smoother animation
+
+A sequence with few frames per cycle, like the runner's 6, jumps from pose to
+pose. `morph` inserts interpolated silhouettes between consecutive frames
+(`morph_masks()`, which blends the frames' signed distance fields): the
+outline slides smoothly where the poses overlap, and a limb that moves far
+stays whole and switches position halfway instead of thinning out. The
+cycle keeps its duration, because the frames are played `morph` times
+faster.
+
+```{r morph, fig.width = 7, fig.height = 1.4, fig.cap = "The runner's first three poses (black) with two interpolated frames between each (red): morph = 3."}
+smooth <- morph_masks(runner_masks, k = 3)
+op <- par(mfrow = c(1, 9), mar = c(0, 0, 0, 0))
+for (i in 1:9) show_mask(smooth[[i]], col = c("white", if (i %% 3 == 1) "black" else "firebrick"))
+par(op)
+```
+
+Smoothing pays off when `fps / mask_fps` is 2 or more; the scene holds
+`morph` times as many masks, so it also takes more memory.
+
+## 6. A still frame hides the figure
 
 ```{r still, fig.width = 7, fig.height = 3.6, fig.cap = "Left: the mask of frame 0. Right: frame 0 itself. Can you find the cat?"}
 op <- par(mfrow = c(1, 2), mar = c(0, 0, 0, 0))
@@ -149,55 +214,64 @@ plot(hm_frame(cat_scene, 0))
 par(op)
 ```
 
-## 5. Rendering
+## 7. Rendering
 
 `hm_render()` (and `hidden_motion()`) render the unique frames in parallel R
 processes (`workers`), encode them once and repeat the encoded period
-losslessly up to the requested duration. MP4 goes through ffmpeg: on an
-NVIDIA GPU with NVENC the encoder is `h264_nvenc`, otherwise `libx264` (a
-one-line message tells you when the GPU is skipped). GIF goes through
-gifski, whose frame delays keep the requested duration to the centisecond.
+losslessly up to the requested duration. MP4 goes through ffmpeg, on the
+first GPU encoder that works (NVIDIA NVENC, Intel Quick Sync, VA-API or
+Apple VideoToolbox), otherwise on the CPU with `libx264` (a one-line message
+tells you when no GPU encoder is usable). GIF goes through gifski, whose
+frame delays keep the requested duration to the centisecond.
+
+The videos in this vignette are small (320 px, `r fps` fps, `libx264` at
+`quality = 25`) to keep the package small.
 
 ```{r render-cat, eval = has_ffmpeg}
 cat_mp4 <- tempfile(fileext = ".mp4")
-hm_render(cat_scene, cat_mp4, workers = 2, verbose = FALSE)
+hm_render(cat_scene, cat_mp4, workers = 2, encoder = "libx264", quality = 25,
+          verbose = FALSE)
 ```
 
 ```{r player-cat, echo = FALSE, eval = has_ffmpeg}
 video_player(cat_mp4, "cat")
 ```
 
-The runner, in one call with `hidden_motion()`:
+The runner, in one call with `hidden_motion()`: travelling over a still
+background, with smoothed motion.
 
 ```{r render-runner, eval = has_ffmpeg}
 runner_mp4 <- hidden_motion(hm_example("runner"), tempfile(fileext = ".mp4"),
-                            width = 400, height = 400, fps = fps, duration = 4,
-                            mask_fps = runner_mask_fps, workers = 2,
-                            verbose = FALSE)
+                            width = 320, height = 320, fps = fps, duration = 4,
+                            mask_fps = runner_mask_fps, figure_motion = "travel",
+                            speed = 0, morph = 2, workers = 2,
+                            encoder = "libx264", quality = 25, verbose = FALSE)
 ```
 
 ```{r player-runner, echo = FALSE, eval = has_ffmpeg}
 video_player(runner_mp4, "runner")
 ```
 
-The vignette videos are small (400 px, `r fps` fps). The defaults make
-1080 px, 60 fps, 12 s clips:
+The defaults make 1080 px, 60 fps, 12 s clips:
 
 ```r
 hidden_motion(hm_example("cat"), "cat.mp4", mask_fps = cat_mask_fps)
 hidden_motion("my_silhouette.png", "mine.gif", width = 540, height = 540, fps = 30)
 ```
 
-## 6. Tuning
+## 8. Tuning
 
 | Argument | Default | Effect |
 |---|---|---|
 | `figure_scale` | 0.8 | Bigger figure: easier to see |
-| `speed` | ~6.7 px/frame at 1080 px | Faster background: stronger pop-out, until large jumps make it flicker |
+| `speed` | ~6.7 px/frame at 1080 px | Faster background: stronger pop-out, until large jumps make it flicker; 0 for a still background with a moving figure |
+| `figure_motion` | `"static"` | `"travel"`: the figure crosses the screen; `"opposite"`: its texture scrolls the other way (section 4) |
+| `figure_speed` | as `speed` | Speed of the figure field for `"opposite"` and `"travel"` |
 | `density` | 0.0115 sticks/px² at 1080 px (same coverage at any size) | Lower: more black gaps, coarser texture |
 | `stick_length` | 14-30 px at 1080 px | Longer: harder to spot, less detail |
 | `palette` | `hm_palette()` | Fewer colours or lower contrast make it harder |
 | `mask_fps` | 30 | Animation speed of a moving figure |
+| `morph` | 1 | Smoother animation for sequences with few frames (section 5) |
 | `seed` | 1 | Another random stick layout |
 
 Stick sizes, density and speed scale with the canvas, so a 540 px GIF looks
@@ -210,7 +284,7 @@ hidden_motion(hm_example("runner"), "warm.mp4", palette = warm,
               mask_fps = runner_mask_fps)
 ```
 
-## 7. Performance
+## 9. Performance
 
 Three things make rendering fast:
 
@@ -223,11 +297,16 @@ Three things make rendering fast:
    from RStudio). Each writes raw frames to a temporary file and one encoder
    reads them in order, so the frames are identical for any number of
    workers (this is tested).
-3. **GPU encoding.** With an NVIDIA GPU, `h264_nvenc` or `hevc_nvenc`
-   encode the period on the GPU. Once only one period is encoded, encoding is
-   a small share of the total, so the GPU saves little time here (see the
-   table); checking that NVENC works also costs a couple of seconds once per
-   R session. Its clearer benefit is `hevc_nvenc`'s smaller files.
+3. **GPU encoding.** NVIDIA (NVENC), Intel (Quick Sync), VA-API (Linux)
+   and Apple (VideoToolbox) encoders encode the period on the GPU. Once only
+   one period is encoded, encoding is a small share of the total, so the GPU
+   saves little time here (see the table); checking that the encoder works
+   also costs up to a couple of seconds once per R session. Its clearer
+   benefit is the smaller files of the HEVC encoders.
+
+The unique frames are written uncompressed to a temporary folder first
+(about 1.7 GB for the default clip); `hm_render()` checks the free space
+before drawing, and `tmpdir` moves the frames to another disk.
 
 The measurements below come from `data-raw/benchmark.R` and
 `data-raw/encoder_quality.R`, run on the reference laptop (Intel i7-12700H
@@ -250,9 +329,12 @@ knitr::kable(utils::read.csv("scaling.csv"))
 
 Encoder fidelity, measured as SSIM between the decoded video and the
 uncompressed frames (`libx264` at quality 0 is lossless; its 0.92 is the
-ceiling set by 4:2:0 chroma subsampling). The defaults, `libx264` 16,
-`h264_nvenc` 21 and `hevc_nvenc` 24, give the same SSIM; at that fidelity
-HEVC files are the smallest:
+ceiling set by 4:2:0 chroma subsampling). NVENC ran on the NVIDIA GPU, Quick
+Sync and VA-API on the laptop's Intel Iris Xe graphics. The defaults
+(`libx264` 16, `h264_nvenc` 21, `hevc_nvenc` 24, `h264_qsv` 20, `hevc_qsv`
+24, `h264_vaapi` 20, `hevc_vaapi` 24) give the same SSIM, about 0.90; at
+that fidelity HEVC files are the smallest, `hevc_qsv` most of all. The
+VideoToolbox defaults could not be measured (no Mac):
 
 ```{r quality, echo = FALSE}
 knitr::kable(utils::read.csv("encoder_quality.csv"))
@@ -264,7 +346,7 @@ knitr::kable(utils::read.csv("encoder_quality.csv"))
 hm_encoders(400, 400)
 ```
 
-## 8. Interactive studio
+## 10. Interactive studio
 
 `hm_studio()` opens a Shiny app: choose a bundled example or upload your own
 silhouette (one image, a GIF, or several frames), check the mask, look at a

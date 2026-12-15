@@ -47,10 +47,19 @@ studio_ui <- function(prefix) {
         shiny::checkboxInput("invert", "Light figure on dark background", FALSE),
         shiny::h4("2. Look"),
         shiny::sliderInput("figure_scale", "Figure size", 0.3, 1, 0.8, 0.05),
-        shiny::sliderInput("speed", "Background speed (relative)", 0.25, 3, 1, 0.25),
+        shiny::selectInput("figure_motion", "Figure motion",
+                           c("Static (background scrolls past)" = "static",
+                             "Opposite (figure texture scrolls the other way)" = "opposite",
+                             "Travel (figure crosses the screen)" = "travel")),
+        shiny::sliderInput("speed", "Background speed (relative; 0 = still, not with static)", 0, 3, 1, 0.25),
+        shiny::conditionalPanel(
+          "input.figure_motion != 'static'",
+          shiny::sliderInput("figure_speed", "Figure speed (relative)", 0.25, 3, 1, 0.25)
+        ),
         shiny::sliderInput("density", "Stick density (relative)", 0.5, 1.5, 1, 0.05),
         shiny::sliderInput("stick", "Stick length (relative)", 0.5, 2, 1, 0.1),
         num("mask_fps", "Animation speed (mask frames per second)", 30, 1, 120, 1),
+        num("morph", "Smoothing: frames per mask frame (1 = off)", 1, 1, 8, 1),
         num("seed", "Random seed", 1, 1, 1e6, 1),
         shiny::h4("3. Render"),
         shiny::actionButton("preview", "Render preview (360 px, 4 s)", class = "btn-primary"),
@@ -84,9 +93,11 @@ studio_ui <- function(prefix) {
 
 studio_settings <- function(input, size, fps, duration, seamless) {
   k <- size / 1080
+  base <- 400 * k * fps / 60
   s <- list(width = size, height = size, fps = fps, duration = duration,
-       speed = 400 * k * fps / 60 * input$speed, figure_scale = input$figure_scale,
-       mask_fps = input$mask_fps, stick_length = c(14, 30) * k * input$stick,
+       speed = base * input$speed, figure_motion = input$figure_motion,
+       figure_speed = base * input$figure_speed, figure_scale = input$figure_scale,
+       mask_fps = input$mask_fps, morph = input$morph, stick_length = c(14, 30) * k * input$stick,
        stick_widths = pmax(1, round(c(3, 4, 4, 5) * k * input$stick)),
        seed = as.integer(input$seed), seamless = seamless)
   s$density <- 1.01 / (mean(s$stick_length) * mean(s$stick_widths)) * input$density

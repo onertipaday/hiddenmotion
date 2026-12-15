@@ -10,21 +10,26 @@ hm_encoders(width = 1080, height = 1080)
 \item{width, height}{Frame size to probe with.}
 }
 \value{
-Data frame \code{encoder}, \code{device}, \code{available}, \code{default_quality}.
+Data frame \code{encoder}, \code{device}, \code{default_quality}, \code{calibrated},
+\code{available}.
 }
 \description{
 Lists the MP4 encoders \code{hm_render()} can use, whether the local ffmpeg can
-actually open each one (a short test encode, cached for the session), and
-its default quality value.
+actually open each one (a short test encode with the real settings, cached
+for the session), and its default quality value.
 }
 \details{
+Hardware encoders: NVIDIA NVENC, Intel Quick Sync (QSV), VA-API (Linux,
+Intel and AMD GPUs) and Apple VideoToolbox (macOS). \code{"auto"} tries the
+H.264 ones in that order and falls back to \code{libx264} on the CPU.
+
 Default qualities give the same fidelity on stick-noise frames (SSIM
 about 0.90 against the uncompressed frames; the ceiling set by 4:2:0
-chroma subsampling is about 0.92). At that fidelity \code{h264_nvenc} files are
-about 1.6 times larger than \code{libx264} ones and \code{hevc_nvenc} files about
-0.74 times (\code{data-raw/encoder_quality.R}; table in the vignette).
-\code{"auto"} prefers \code{h264_nvenc} because H.264 plays everywhere; choose
-\code{encoder = "hevc_nvenc"} for smaller files.
+chroma subsampling is about 0.92), measured on the reference laptop
+(\code{data-raw/encoder_quality.R}; table in the vignette). At that fidelity
+file sizes differ: HEVC encoders give the smallest files. The VideoToolbox
+defaults are not calibrated (\code{calibrated = FALSE}): no Mac was available
+to measure them.
 }
 \examples{
 \donttest{

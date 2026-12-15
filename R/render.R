@@ -12,8 +12,9 @@
 #'   [read_masks()]), or a list of logical masks.
 #' @param output Output file ending in `.mp4` or `.gif`.
 #' @param ... Scene settings passed to [hm_scene()]: `width`, `height`, `fps`,
-#'   `duration`, `speed`, `figure_scale`, `mask_fps`, `density`,
-#'   `stick_length`, `stick_widths`, `palette`, `seed`, `seamless`.
+#'   `duration`, `speed`, `figure_motion`, `figure_speed`, `figure_scale`,
+#'   `mask_fps`, `morph`, `density`, `stick_length`, `stick_widths`,
+#'   `palette`, `seed`, `seamless`.
 #' @param threshold,invert Passed to [read_masks()].
 #' @inheritParams hm_render
 #' @return `output`, invisibly.
@@ -36,11 +37,11 @@
 #' @export
 hidden_motion <- function(input, output, ..., threshold = 0.5, invert = FALSE,
                           workers = hm_default_workers(), encoder = "auto",
-                          quality = NULL, verbose = interactive()) {
+                          quality = NULL, tmpdir = tempdir(), verbose = interactive()) {
   masks <- if (is.list(input)) input else read_masks(input, threshold, invert)
   scene <- hm_scene(masks, ...)
   hm_render(scene, output, workers = workers, encoder = encoder,
-            quality = quality, verbose = verbose)
+            quality = quality, tmpdir = tmpdir, verbose = verbose)
 }
 
 #' Render one frame of a scene
@@ -70,15 +71,25 @@ hm_frame <- function(scene, f = 0) {
 #' processes, encodes the period once and repeats it losslessly to the full
 #' duration.
 #'
+#' The unique frames are written uncompressed to `tmpdir` first:
+#' `period x width x height x 4` bytes (about 1.7 GB for the default 1080 px
+#' clip), twice that for GIF. Rendering stops before drawing anything if
+#' `tmpdir` has less free space than that.
+#'
 #' @param scene An [hm_scene()].
 #' @param output Output file ending in `.mp4` or `.gif`.
 #' @param workers Number of R worker processes for drawing; 1 renders in this
 #'   session. Capped so each worker gets at least 4 frames.
-#' @param encoder MP4 encoder: `"auto"` (NVIDIA `h264_nvenc` if ffmpeg can use
-#'   it, else `libx264`), `"h264_nvenc"`, `"hevc_nvenc"` or `"libx264"`.
+#' @param encoder MP4 encoder: `"auto"` (the first GPU encoder ffmpeg can use
+#'   among `h264_nvenc`, `h264_qsv`, `h264_vaapi` and `h264_videotoolbox`,
+#'   else `libx264` on the CPU) or one of the names in [hm_encoders()].
 #'   Ignored for GIF.
-#' @param quality Encoder quality (x264 CRF or NVENC CQ; lower is better and
-#'   larger). `NULL` uses the encoder's default (see [hm_encoders()]).
+#' @param quality Encoder quality: x264 CRF or the hardware encoder's
+#'   quantiser (lower is better and larger), or VideoToolbox's `-q:v`
+#'   (higher is better). `NULL` uses the encoder's default (see
+#'   [hm_encoders()]).
+#' @param tmpdir Folder for the temporary frames; choose one on a disk with
+#'   enough free space for large clips.
 #' @param verbose Print progress messages.
 #' @return `output`, invisibly.
 #' @examples
@@ -89,14 +100,15 @@ hm_frame <- function(scene, f = 0) {
 #' }
 #' @export
 hm_render <- function(scene, output, workers = hm_default_workers(), encoder = "auto",
-                      quality = NULL, verbose = interactive()) {
+                      quality = NULL, tmpdir = tempdir(), verbose = interactive()) {
   stopifnot(inherits(scene, "hm_scene"))
   fmt <- output_format(output)
   check_output(fmt, scene)
   if (encoder != "auto") encoder_args(encoder, 0)   # unknown names fail before rendering
+  check_space(tmpdir, temp_bytes(scene, fmt))
   say <- function(...) if (verbose) message(sprintf(...))
 
-  tmp <- tempfile("hiddenmotion_")
+  tmp <- tempfile("hiddenmotion_", tmpdir = tmpdir)
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
 
@@ -219,6 +231,25 @@ output_format <- function(output) {
   ext <- tolower(tools::file_ext(output))
   if (!ext %in% c("mp4", "gif")) stop(sprintf("`output` '%s' must end in .mp4 or .gif.", output), call. = FALSE)
   ext
+}
+
+# Temporary bytes: the raw frames, plus PNG copies for GIF (bounded by the raw size)
+temp_bytes <- function(scene, fmt) {
+  raw <- as.numeric(scene$period) * scene$width * scene$height * 4
+  if (fmt == "gif") 2 * raw else raw
+}
+
+free_bytes <- function(dir) ps::ps_disk_usage(dir)$available
+
+check_space <- function(dir, need) {
+  if (!dir.exists(dir)) stop(sprintf("`tmpdir` '%s' does not exist.", dir), call. = FALSE)
+  free <- free_bytes(dir)
+  if (free < need) {
+    stop(sprintf(paste0("Rendering needs about %.2f GB of temporary space in '%s', but only %.2f GB ",
+                        "are free. Set `tmpdir` to a folder on a larger disk, or shorten the loop ",
+                        "period (smaller size, or a duration with fewer unique frames)."),
+                 need / 1e9, dir, free / 1e9), call. = FALSE)
+  }
 }
 
 check_output <- function(fmt, scene) {

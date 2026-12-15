@@ -6,3 +6,4 @@
 .Rhistory
 .RData
 Rplots.pdf
+.ruff_cache/

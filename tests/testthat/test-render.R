@@ -95,3 +95,53 @@ test_that("direct (concat protocol) and piped encoder input give identical files
   expect_equal(hiddenmotion:::stream_chunks(chunks, c(hiddenmotion:::raw_input_args(sc), out_args(b))), 0L)
   expect_identical(unname(tools::md5sum(a)), unname(tools::md5sum(b)))
 })
+
+test_that("raw frames of a travelling figure are identical whatever the number of workers", {
+  sc <- small_scene(figure_motion = "travel", morph = 2)
+  d1 <- withr_local_dir(); d2 <- withr_local_dir()
+  quiet <- function(...) NULL
+  expect_identical(read_chunks(hiddenmotion:::render_period(sc, d1, 1L, quiet)),
+                   read_chunks(hiddenmotion:::render_period(sc, d2, 2L, quiet)))
+})
+
+test_that("rendering stops before drawing when tmpdir is too small or missing", {
+  sc <- small_scene()
+  local_mocked_bindings(free_bytes = function(dir) 1e3)
+  t <- system.time(expect_error(hm_render(sc, tempfile(fileext = ".mp4"), workers = 1),
+                                "temporary space"))[["elapsed"]]
+  expect_lt(t, 1)
+  expect_error(hm_render(sc, tempfile(fileext = ".mp4"), tmpdir = file.path(tempdir(), "nope")),
+               "does not exist")
+  expect_equal(hiddenmotion:::temp_bytes(sc, "gif"), 2 * sc$period * 96 * 64 * 4)
+})
+
+test_that("auto picks the first usable GPU encoder in order, else libx264", {
+  cache <- hiddenmotion:::.hm_cache
+  assign("told_no_gpu", TRUE, envir = cache)
+  on.exit(rm("told_no_gpu", envir = cache))
+  local_mocked_bindings(probe_encoder = function(encoder, width, height) encoder %in% c("h264_qsv", "h264_vaapi"))
+  expect_equal(hiddenmotion:::resolve_encoder("auto", 96, 64, function(...) NULL), "h264_qsv")
+  local_mocked_bindings(probe_encoder = function(encoder, width, height) FALSE)
+  expect_equal(hiddenmotion:::resolve_encoder("auto", 96, 64, function(...) NULL), "libx264")
+})
+
+test_that("QSV and VA-API get NV12 input, VA-API frames are uploaded", {
+  expect_match(paste(hiddenmotion:::colour_args("h264_qsv"), collapse = " "), "format=nv12 ")
+  expect_match(paste(hiddenmotion:::colour_args("hevc_vaapi"), collapse = " "), "format=nv12,hwupload")
+  expect_match(paste(hiddenmotion:::colour_args("libx264"), collapse = " "), "format=yuv420p ")
+  expect_length(hiddenmotion:::encoder_input_args("h264_qsv"), 0L)
+})
+
+for (enc in c("h264_qsv", "hevc_qsv", "h264_vaapi", "hevc_vaapi", "h264_videotoolbox")) {
+  test_that(sprintf("%s renders a valid MP4 where available", enc), {
+    skip_if_no_ffmpeg()
+    skip_if_not(hiddenmotion:::probe_encoder(enc, 96, 64), sprintf("%s not usable here", enc))
+    sc <- small_scene()
+    out <- tempfile(fileext = ".mp4"); on.exit(unlink(out))
+    hm_render(sc, out, workers = 1, encoder = enc, verbose = FALSE)
+    n <- system2("ffprobe", c("-v", "error", "-count_frames", "-select_streams", "v:0",
+                              "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", shQuote(out)),
+                 stdout = TRUE)
+    expect_equal(as.integer(n), sc$n_frames)
+  })
+}

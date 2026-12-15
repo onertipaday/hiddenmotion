@@ -1,7 +1,16 @@
 # hiddenmotion
 
+[![R-CMD-check](https://github.com/onertipaday/hiddenmotion/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/onertipaday/hiddenmotion/actions/workflows/R-CMD-check.yaml)
+
 Motion-defined hidden-figure illusions from a silhouette. The figure is visible
 only while the video plays; pause it and the frame is uniform noise.
+
+<p align="center">
+  <img src="man/figures/README-cat.gif" width="320" alt="Animated random coloured sticks in which a galloping cat is visible only through motion">
+</p>
+
+A galloping cat (Muybridge, 1887) hidden in noise. Take a screenshot: the cat
+is gone.
 
 Background and figure are two statistically identical fields of random coloured
 sticks. The background scrolls, the figure's sticks stay put. Each stick belongs
@@ -27,8 +36,9 @@ devtools::install("hiddenmotion", build_vignettes = TRUE)
 ```
 
 Needs `ffmpeg` on the PATH (without it the vignette is built without its
-example videos). With an NVIDIA GPU whose ffmpeg supports NVENC, MP4s are
-encoded on the GPU; otherwise on the CPU (a message says so).
+example videos). MP4s are encoded on the GPU when ffmpeg can use one (NVIDIA
+NVENC, Intel Quick Sync, VA-API on Linux, Apple VideoToolbox), otherwise on
+the CPU (a message says so).
 
 ## Use
 
@@ -48,6 +58,10 @@ sc <- hm_scene(masks, mask_fps = 15)   # 6 frames per 0.4 s step; checks the loo
 plot(hm_frame(sc, 0))                  # a paused frame: no runner to be seen
 hm_render(sc, "runner.mp4")            # parallel drawing, GPU encoding if available
 
+# the runner crossing a still background, with smoothed motion between poses
+hidden_motion(hm_example("runner"), "crossing.mp4", mask_fps = 15,
+              figure_motion = "travel", speed = 0, morph = 4)
+
 # interactive
 hm_studio()
 ```
@@ -58,7 +72,9 @@ Read the walk-through: `vignette("hiddenmotion")`.
 
 - Only one loop period is drawn and encoded; the repeats are stream-copied.
 - Drawing runs in `workers` parallel R processes (`hm_default_workers()`).
-- MP4 encoding uses `h264_nvenc` when available (`hm_encoders()`), else `libx264`.
+- MP4 encoding uses the first GPU encoder that works (`hm_encoders()`), else `libx264`.
+- The unique frames are written to a temporary folder first (about 1.7 GB for
+  the default 1080 px clip); the free space is checked, and `tmpdir` moves them.
 
 ## Package sources
 
@@ -67,6 +83,9 @@ Read the walk-through: `vignette("hiddenmotion")`.
 - `data-raw/figures.R`: silhouette strips for the help pages.
 - `data-raw/benchmark.R`, `data-raw/encoder_quality.R`: timing and encoder
   fidelity measurements used in the vignette and the encoder defaults.
+- `data-raw/motion_modes.R` (with `motion_flow.py`): how well optical flow
+  recovers the figure in each `figure_motion` mode.
+- `data-raw/readme_gif.R`: the animation above.
 
 ## Background
 
@@ -82,6 +101,11 @@ Read the walk-through: `vignette("hiddenmotion")`.
 - Muybridge E (1887). *Animal Locomotion*. Philadelphia (public domain).
 
 More references are listed in the vignette.
+
+## Citation
+
+`citation("hiddenmotion")`, or the "Cite this repository" button on GitHub
+(from `CITATION.cff`).
 
 ## License
 

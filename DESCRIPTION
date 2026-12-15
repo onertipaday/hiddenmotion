@@ -1,7 +1,7 @@
 Package: hiddenmotion
 Type: Package
 Title: Motion-Defined Hidden Figure Illusions from Silhouettes
-Version: 0.2.0
+Version: 0.3.0
 Authors@R: person("Paolo", "Sonego", email = "paolo.sonego@gmail.com",
                   role = c("aut", "cre"))
 Description: Turns a silhouette image (or an animated sequence of silhouettes)
@@ -27,6 +27,7 @@ Imports:
     grDevices,
     magick,
     parallel,
+    ps (>= 1.4.0),
     ragg,
     stats,
     tools

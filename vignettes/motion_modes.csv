@@ -1,0 +1,6 @@
+setting,bg_px_per_frame,figure_px_per_frame,frames_scored,iou,body,thin,false_pos
+static,-3.11,0.0,360,0.776,0.89,0.426,0.009
+opposite,-3.11,3.11,360,0.745,0.867,0.134,0.008
+"travel, still background",0.0,2.76,51,0.784,0.898,0.467,0.009
+"travel, moving background",-3.11,2.76,51,0.753,0.877,0.218,0.009
+"static, sticks half as long",-3.07,0.0,360,0.788,0.894,0.392,0.008

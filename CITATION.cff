@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "hiddenmotion: Motion-Defined Hidden Figure Illusions from Silhouettes"
+type: software
+authors:
+  - family-names: Sonego
+    given-names: Paolo
+version: 0.3.0
+license: MIT
+repository-code: "https://github.com/onertipaday/hiddenmotion"
+abstract: >-
+  R package that turns a silhouette image, or an animated sequence of
+  silhouettes, into a video in which the figure is visible only while the
+  video plays: every single frame is uniform noise, and the shape is
+  defined by motion alone.
+keywords:
+  - R
+  - optical illusion
+  - motion perception
+  - kinetic boundaries
+  - psychophysics

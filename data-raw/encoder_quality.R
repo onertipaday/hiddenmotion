@@ -15,9 +15,10 @@ size <- sprintf("%dx%d", sc$width, sc$height)
 
 ssim_of <- function(encoder, q) {
   out <- file.path(tmp, paste0(encoder, ".mp4"))
-  args <- c("-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", size,
-            "-r", "60", "-i", raw, hiddenmotion:::colour_args(), hiddenmotion:::encoder_args(encoder, q), out)
-  stopifnot(system2("ffmpeg", shQuote(args)) == 0)
+  args <- c("-hide_banner", "-loglevel", "error", "-y", hiddenmotion:::encoder_input_args(encoder),
+            "-f", "rawvideo", "-pix_fmt", "rgba", "-s", size, "-r", "60", "-i", raw,
+            hiddenmotion:::output_args(encoder, q), out)
+  stopifnot(hiddenmotion:::run_ffmpeg(args) == 0)
   log <- system2("ffmpeg", shQuote(c("-hide_banner", "-i", out, "-f", "rawvideo", "-pix_fmt", "rgba",
                                      "-s", size, "-r", "60", "-i", raw,
                                      "-lavfi", "[0:v]format=rgb24[a];[1:v]format=rgb24[b];[a][b]ssim",
@@ -27,9 +28,15 @@ ssim_of <- function(encoder, q) {
              mb_per_s = round(file.size(out) / 1e6 / 2, 2))
 }
 # quality 0 for libx264 = lossless 4:2:0: the ceiling set by chroma subsampling
+# Hardware encoders the local ffmpeg cannot open are skipped.
 grid <- rbind(data.frame(e = "libx264", q = c(0, 16)),
               data.frame(e = "h264_nvenc", q = c(20, 21, 22)),
-              data.frame(e = "hevc_nvenc", q = c(22, 23, 24)))
+              data.frame(e = "hevc_nvenc", q = c(22, 23, 24)),
+              data.frame(e = "h264_qsv", q = c(18, 20, 22)),
+              data.frame(e = "hevc_qsv", q = c(22, 24, 26)),
+              data.frame(e = "h264_vaapi", q = c(18, 20, 22)),
+              data.frame(e = "hevc_vaapi", q = c(22, 24, 26)))
+grid <- grid[grid$e == "libx264" | vapply(grid$e, hiddenmotion:::probe_encoder, TRUE, 1080, 1080), ]
 res <- do.call(rbind, Map(ssim_of, grid$e, grid$q))
 print(res, row.names = FALSE)
 utils::write.csv(res, "vignettes/encoder_quality.csv", row.names = FALSE)

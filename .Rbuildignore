@@ -2,3 +2,7 @@
 ^README\.Rmd$
 ^doc$
 ^LICENSE\.md$
+^man/figures/README-.*\.gif$
+^\.github$
+^CITATION\.cff$
+(^|/)\.ruff_cache$

@@ -11,8 +11,11 @@ hm_scene(
   fps = 60,
   duration = 12,
   speed = 400 * min(width, height)/1080 * fps/60,
+  figure_motion = c("static", "opposite", "travel"),
+  figure_speed = 400 * min(width, height)/1080 * fps/60,
   figure_scale = 0.8,
   mask_fps = 30,
+  morph = 1L,
   density = 1.01/(mean(stick_length) * mean(stick_widths)),
   stick_length = c(14, 30) * min(width, height)/1080,
   stick_widths = pmax(1, round(c(3, 4, 4, 5) * min(width, height)/1080)),
@@ -33,12 +36,24 @@ hm_scene(
 \item{speed}{Background speed in pixels per second, rounded so the
 background makes whole laps. The default moves about 6.7 px per frame at
 1080 px, scaled with canvas size like the sticks: steps much longer than
-the sticks weaken the motion percept.}
+the sticks weaken the motion percept. \code{0} keeps the background still
+(only with a moving figure field).}
+
+\item{figure_motion}{\code{"static"}, \code{"opposite"} or \code{"travel"} (see Details).}
+
+\item{figure_speed}{Speed of the figure field in pixels per second for
+\code{"opposite"} and \code{"travel"}, rounded to whole laps (a lap of \code{"travel"}
+is the canvas width plus the figure's width). Same default as \code{speed}.}
 
 \item{figure_scale}{Fraction of the canvas the figure may occupy.}
 
 \item{mask_fps}{Playback rate of animated input frames (ignored for a
 single mask).}
+
+\item{morph}{Frames per input frame: values above 1 insert \code{morph - 1}
+interpolated silhouettes between consecutive frames (\code{\link[=morph_masks]{morph_masks()}}),
+played at \code{mask_fps * morph}, so the cycle keeps its duration but moves
+more smoothly. Useful up to \code{fps / mask_fps}.}
 
 \item{density}{Sticks per square pixel, per field. The default gives the
 same coverage (total stick area about equal to the canvas area, per
@@ -65,14 +80,32 @@ fixes the timing. The scene is an immutable list consumed by \code{\link[=hm_fra
 and \code{\link[=hm_render]{hm_render()}}; it holds everything needed to render any frame.
 }
 \details{
-Background and figure are statistically identical stick fields. The
-background scrolls left by a whole number of field widths over the clip
-("laps"), the figure stays put, and each stick belongs whole to one field
-according to whether its centre falls inside the mask.
+Background and figure are statistically identical stick fields, and each
+stick belongs whole to one field according to whether its centre falls
+inside the mask. The background scrolls left by a whole number of field
+widths over the clip ("laps"). The figure field moves according to
+\code{figure_motion}:
+\itemize{
+\item \code{"static"}: the figure's sticks stay put, like a camera tracking a
+runner. The figure is defined by the background sliding past it.
+\item \code{"opposite"}: the figure's sticks scroll right while the background
+scrolls left, doubling the speed difference at the figure's edges; thin
+parts (legs, tail) show less than with \code{"static"} (measured in the
+vignette, section 4).
+\item \code{"travel"}: the figure moves right across the canvas, its sticks moving
+with it, and re-enters on the left. With \code{speed = 0} the background is
+still, and only the figure moves.
+}
+
+The silhouettes bundled with the package face right, so these directions
+match their gait.
 }
 \examples{
 runner <- read_masks(hm_example("runner"))
 sc <- hm_scene(runner, width = 270, height = 270, fps = 30, duration = 2,
                mask_fps = 15)
 sc
+# the runner crossing a still background, with smoothed motion
+hm_scene(runner, width = 270, height = 270, fps = 30, duration = 2,
+         mask_fps = 15, figure_motion = "travel", speed = 0, morph = 2)
 }
