@@ -151,3 +151,13 @@ test_that("workers see this session's library paths", {
   on.exit(parallel::stopCluster(cl))
   expect_identical(parallel::clusterEvalQ(cl, .libPaths())[[1]], .libPaths())   # the worker's own
 })
+
+test_that("pipe commands survive cmd /c quoting on Windows", {
+  args <- c("-i", "-", "-vf", "scale=in_range=pc:out_range=tv")
+  win <- hiddenmotion:::pipe_command("C:\\Program Files\\ffmpeg.exe", args, os = "windows")
+  expect_identical(win, paste0('""C:\\Program Files\\ffmpeg.exe" "-i" "-" "-vf" ',
+                               '"scale=in_range=pc:out_range=tv""'))
+  unix <- hiddenmotion:::pipe_command("/usr/bin/ffmpeg", args, "LIBVA_MESSAGING_LEVEL=1", os = "unix")
+  expect_identical(unix, paste("LIBVA_MESSAGING_LEVEL=1 '/usr/bin/ffmpeg' '-i' '-' '-vf'",
+                               "'scale=in_range=pc:out_range=tv'"))
+})

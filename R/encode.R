@@ -160,9 +160,7 @@ resolve_encoder <- function(encoder, width, height, say) {
 
 # Stream raw RGBA chunk files, in order, into one ffmpeg process.
 stream_chunks <- function(chunks, args) {
-  env <- if (.Platform$OS.type == "unix") paste0(ffmpeg_env(), " ") else ""
-  cmd <- paste0(env, paste(shQuote(Sys.which("ffmpeg")), paste(shQuote(args), collapse = " ")))
-  con <- pipe(cmd, open = "wb")
+  con <- pipe(pipe_command(Sys.which("ffmpeg"), args, ffmpeg_env()), open = "wb")
   status <- tryCatch({
     for (path in chunks) copy_into(path, con)
     0L
@@ -170,6 +168,15 @@ stream_chunks <- function(chunks, args) {
   st <- close(con)
   if (status != 0L) return(status)
   if (is.null(st)) 0L else st
+}
+
+# Shell command line for pipe(). Windows runs it with cmd /c, which strips the
+# first and last quote of a line that starts with one: an extra outer pair
+# keeps the quoted program path and arguments intact.
+pipe_command <- function(exe, args, env = character(), os = .Platform$OS.type) {
+  type <- if (os == "windows") "cmd" else "sh"
+  cmd <- paste(c(env, shQuote(exe, type), shQuote(args, type)), collapse = " ")
+  if (os == "windows") paste0('"', cmd, '"') else cmd
 }
 
 copy_into <- function(path, con) {
